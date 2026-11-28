@@ -2,7 +2,7 @@
 
 <img src="public/logo.svg" alt="Jeweler Pro" width="96" height="96" />
 
-# Jeweler Pro
+# Jeweler Pro — Jewellery POS, Gold Pricing & Accounting
 
 **Point of sale, stock, gold and accounting for jewellery shops, built for the Turkish market.**
 
@@ -22,13 +22,31 @@ Demo login: `demo@jewelerpro.test` / `Demo-Jeweler-Pro-2026` (branch manager rol
 ![MongoDB](https://img.shields.io/badge/MongoDB-7%20replica%20set-47A248?logo=mongodb&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 
-[Live demo](#live-demo) · [Deployment](#deployment) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Quick start](#quick-start) · [Engineering](#engineering-quality) · [Docs](#documentation) · [Roadmap](docs/ROADMAP.md) · [Article (Turkish)](https://medium.com/@akifkeklik/bir-kuyumcu-y%C3%B6netim-sistemi-geli%C5%9Ftirmek-finansal-do%C4%9Fruluk-veri-tutarl%C4%B1l%C4%B1%C4%9F%C4%B1-ve-ger%C3%A7ek-d%C3%BCnya-0aba9a233717)
+[Live demo](#live-demo) · [Deployment](#deployment) · [Features](#core-features) · [Sale flow](#how-a-sale-works-step-by-step) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Quick start](#quick-start) · [Engineering](#engineering-quality) · [Docs](#documentation) · [Roadmap](docs/ROADMAP.md) · [Article (Turkish)](https://medium.com/@akifkeklik/bir-kuyumcu-y%C3%B6netim-sistemi-geli%C5%9Ftirmek-finansal-do%C4%9Fruluk-veri-tutarl%C4%B1l%C4%B1%C4%9F%C4%B1-ve-ger%C3%A7ek-d%C3%BCnya-0aba9a233717)
 
 <br />
 
 <img src="docs/images/dashboard.png" alt="Jeweler Pro dashboard with live gold prices, KPIs and recent sales" width="900" />
 
 </div>
+
+> **Project:** Jeweler Pro, a full-stack business application
+> **Developer:** [Akif Keklik](https://github.com/akifkeklik)
+> **Live demo:** https://jeweler-pro.vercel.app
+> **Repo:** https://github.com/akifkeklik/jeweler-pro
+
+Jeweler Pro is a **Vue 3** and **Express 5** application on a **MongoDB replica set** for running a jewellery shop in Turkey. It prices pieces **by the gram at live gold prices** or at fixed prices, keeps **pieces and fine-gold pools** in one stock, and posts every sale to a **double-entry ledger** in the **same database transaction** as the stock movement, the payments and the audit record. Money is integer kuruş in **BigInt**, never floating point, and every business-data query is **scoped to one tenant** or refused.
+
+---
+
+## At a glance
+
+- Sales: multi-line carts, discounts, **split payments** (cash, card, transfer, on account), returns, barcode scanning
+- Pricing: **live has-gold quote**; prices older than 5 minutes are refused, never guessed
+- Stock: per-branch pieces and fine gold, **no overselling under concurrency**, inter-branch transfers
+- Accounting: **double-entry ledger**, tills, POS commission and settlement, daily Z report, reconciliation
+- Compliance: **KDV** margin rules, **MASAK** identification threshold, **KVKK** masking and erasure
+- Quality: **700+ tests**, Playwright flows and a **555-check visual and accessibility run** in CI
 
 ---
 
@@ -43,20 +61,40 @@ A jewellery shop isn't a generic retail store:
 
 Jeweler Pro models these rules explicitly instead of approximating them. Money is stored in integer kuruş, weights in milligrams and purity in parts per 10,000. All arithmetic uses BigInt, and nothing financial ever touches floating point.
 
-## Features
+## Core features
 
-| | |
-|---|---|
-| **Sales and POS** | Multi-line carts, line and basket discounts, split payments (cash, card, transfer, on account), returns and cancellation. Barcode scanning at the till. Printable 80 mm sales slips |
-| **Gold-aware pricing** | Gram pricing from the live has-gold quote: `weight × (purity + labour‰) × price`, or per-gram or fixed labour. Prices older than 5 minutes are refused, and the user enters a manual price instead |
-| **Stock** | Pieces and fine-gold pools per branch, conditional stock writes (no overselling under concurrency), inter-branch transfers with approval and reservation, Code 128 labels |
-| **Accounting** | Double-entry ledger, cash and card tills, POS commission and bank settlement, customer and supplier accounts, daily Z report, full reconciliation endpoint |
-| **Purchases** | Supplier invoices, payments and refunds, purchase returns at historical cost |
-| **Turkish compliance** | KDV engine (bullion exempt, margin basis on gold jewellery, full price otherwise) behind an accountant-approval switch. MASAK identification threshold. KVKK identity masking, privacy-notice record and erasure |
-| **Market data** | TCMB and GenelPara providers with circuit breakers, live-over-stale failover and quota awareness |
-| **Multi-business** | Tenant isolation enforced at the data layer: an unscoped query throws instead of leaking |
-| **Access control** | Roles plus fine-grained permissions, revocable device sessions, audit trail |
-| **Eight languages** | TR, EN, DE, FR, ES, RU, AR (right-to-left), ZH. Nine colour palettes, light and dark |
+### 1) Sales and POS
+- Multi-line carts, line and basket discounts, **split payments** (cash, card, transfer, on account), returns and cancellation.
+- Barcode scanning at the till and printable 80 mm sales slips.
+
+### 2) Gold-aware pricing
+- Gram pricing from the live has-gold quote: `weight × (purity + labour‰) × price`, or per-gram or fixed labour.
+- Prices older than 5 minutes are refused, and the user enters a manual price instead.
+
+### 3) Stock
+- Pieces and fine-gold pools per branch, **conditional stock writes** (no overselling under concurrency).
+- Inter-branch transfers with approval and reservation, Code 128 labels.
+
+### 4) Accounting
+- **Double-entry ledger**, cash and card tills, POS commission and bank settlement.
+- Customer and supplier accounts, daily Z report and a full reconciliation endpoint.
+
+### 5) Purchases
+- Supplier invoices, payments and refunds, purchase returns at historical cost.
+
+### 6) Turkish compliance
+- **KDV** engine (bullion exempt, margin basis on gold jewellery, full price otherwise) behind an accountant-approval switch.
+- **MASAK** identification threshold; **KVKK** identity masking, privacy-notice record and erasure.
+
+### 7) Market data
+- TCMB and GenelPara providers with **circuit breakers**, live-over-stale failover and quota awareness.
+
+### 8) Multi-business and access control
+- Tenant isolation at the data layer: an unscoped query **throws instead of leaking**.
+- Roles plus fine-grained permissions, revocable device sessions and an audit trail.
+
+### 9) Eight languages
+- TR, EN, DE, FR, ES, RU, AR (right-to-left), ZH. Nine colour palettes, light and dark.
 
 ## Screenshots
 
@@ -107,6 +145,26 @@ flowchart LR
 - **Fail closed.** No live price means no automatic sale. No tenant means no access. Unsafe production configuration means the server does not start.
 - **Documented assumptions.** Every rule with legal or accounting impact is listed in [BUSINESS_RULES.md](backend/BUSINESS_RULES.md) and marked for professional validation.
 
+## How a sale works, step by step
+
+`createSale` in [`backend/services/salesService.js`](backend/services/salesService.js):
+
+**Before the transaction**
+1. **Check the customer** inside the current tenant; an unknown or foreign customer is refused before any ledger account is created.
+2. **Resolve prices:** for gram-priced products, fetch the live sell price of each metal (or the manual price the user entered). A missing or stale quote stops the sale.
+3. **Pick the branch** that owns the stock, never implicitly the user's own branch.
+4. **Plan card payments:** the POS provider and commission rule of each card payment are snapshotted.
+5. **Load the business profile** (KDV, MASAK settings) and prepare the ledger accounts.
+
+**Inside one MongoDB transaction**
+1. Re-load the customer and **price every line**, checking available stock minus stock reserved for transfers.
+2. Refuse an **overpayment**; enforce the **MASAK** threshold (the customer must be identified, and the identity is snapshotted on the sale) and the customer's **credit limit**.
+3. **Move the stock** (pieces and fine gold) for every line.
+4. **Post the journal:** revenue net of KDV, KDV payable, receivable, and cost of goods sold for the part with known cost; then one entry per payment, with card captures for settlement.
+5. Save the sale, record the **`Idempotency-Key`** result, and write the **audit** entry.
+
+If any step fails, nothing is written. Cancelling a sale **reverses** its journal entries and payments in the same way, in one transaction.
+
 ## Tech stack
 
 | Layer | Technology |
@@ -146,6 +204,17 @@ The demo runs the real API on an in-memory MongoDB replica set and comes with:
 Every start is a fresh shop, and nothing is written to disk.
 
 ## Quick start
+
+### Requirements
+- Node.js 22.12+ (24 LTS recommended)
+- Docker (for MongoDB or the whole stack); not needed for `npm run demo`
+
+### Clone
+
+```bash
+git clone https://github.com/akifkeklik/jeweler-pro.git
+cd jeweler-pro
+```
 
 ### With Docker (whole stack)
 

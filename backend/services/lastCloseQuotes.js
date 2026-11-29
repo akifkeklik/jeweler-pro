@@ -11,6 +11,14 @@ const mongoose = require('mongoose');
 const Price = require('../models/Price');
 
 const DEFAULT_LOOKBACK_DAYS = 10; // covers the longest holiday run (Kurban Bayramı + weekends)
+// Every price screen refreshes /api/prices; the history scan runs once per
+// minute at most. A last close only changes when a market closes.
+const CACHE_TTL_MS = 60 * 1000;
+let cache = null; // { at, quotes }
+
+function clearLastCloseCache() {
+  cache = null;
+}
 
 function lookbackMs() {
   const days = Number(process.env.MARKET_LAST_CLOSE_LOOKBACK_DAYS);
@@ -25,13 +33,23 @@ function lookbackMs() {
  */
 async function findLastCloseQuotes({ excludeSymbols = [], now = new Date() } = {}) {
   if (mongoose.connection.readyState !== 1) return [];
+  if (!cache || now.getTime() - cache.at > CACHE_TTL_MS || now.getTime() < cache.at) {
+    const quotes = await queryLastCloses(now);
+    if (quotes === null) return [];
+    cache = { at: now.getTime(), quotes };
+  }
+  const exclude = new Set(excludeSymbols);
+  return cache.quotes.filter((quote) => !exclude.has(quote.symbol));
+}
+
+/** Latest live row per symbol inside the lookback window; null when the query fails. */
+async function queryLastCloses(now) {
   try {
     const rows = await Price.aggregate([
       {
         $match: {
           priceType: 'live',
           isStale: false,
-          symbol: { $nin: excludeSymbols },
           createdAt: { $gte: new Date(now.getTime() - lookbackMs()) },
         },
       },
@@ -59,8 +77,8 @@ async function findLastCloseQuotes({ excludeSymbols = [], now = new Date() } = {
     }));
   } catch (err) {
     console.warn('[lastCloseQuotes] lookup failed:', err.message);
-    return [];
+    return null;
   }
 }
 
-module.exports = { findLastCloseQuotes };
+module.exports = { findLastCloseQuotes, clearLastCloseCache };

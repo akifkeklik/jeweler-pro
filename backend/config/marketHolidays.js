@@ -9,6 +9,22 @@
  * Half-day eves (arefe) are not listed: markets trade in the morning.
  */
 const TURKISH_MARKET_HOLIDAYS = Object.freeze({
+  2026: Object.freeze([
+    '2026-01-01', // Yılbaşı
+    '2026-03-20', // Ramazan Bayramı 1
+    '2026-03-21', // Ramazan Bayramı 2
+    '2026-03-22', // Ramazan Bayramı 3
+    '2026-04-23', // Ulusal Egemenlik ve Çocuk Bayramı
+    '2026-05-01', // Emek ve Dayanışma Günü
+    '2026-05-19', // Atatürk'ü Anma, Gençlik ve Spor Bayramı
+    '2026-05-27', // Kurban Bayramı 1
+    '2026-05-28', // Kurban Bayramı 2
+    '2026-05-29', // Kurban Bayramı 3
+    '2026-05-30', // Kurban Bayramı 4
+    '2026-07-15', // Demokrasi ve Millî Birlik Günü
+    '2026-08-30', // Zafer Bayramı
+    '2026-10-29', // Cumhuriyet Bayramı
+  ]),
   2027: Object.freeze([
     '2027-01-01', // Yılbaşı
     '2027-03-09', // Ramazan Bayramı 1

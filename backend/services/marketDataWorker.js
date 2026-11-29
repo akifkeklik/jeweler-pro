@@ -1,6 +1,22 @@
 const mongoose = require('mongoose');
 const { getMarketData } = require('./marketDataService');
 const Price = require('../models/Price');
+const { holidayYears } = require('../domain/marketCalendar');
+const { localDateString } = require('../utils/timeZone');
+
+/**
+ * Religious holidays move every year, so the built-in list must be extended
+ * annually (config/marketHolidays.js). Without it a bayram counts as a
+ * trading day: say so loudly at start-up instead of failing silently.
+ */
+function warnIfHolidaysMissing(now = new Date()) {
+  const year = localDateString(now).slice(0, 4);
+  if (!holidayYears().has(year)) {
+    console.warn(`[market-data] ${year} resmî tatil listesi yok: bayramlar iş günü sayılır. config/marketHolidays.js veya MARKET_HOLIDAYS ile ekleyin.`);
+    return true;
+  }
+  return false;
+}
 
 class MarketDataWorker {
   constructor() {
@@ -20,6 +36,7 @@ class MarketDataWorker {
       return this;
     }
     this.running = true;
+    warnIfHolidaysMissing();
     this.poll(); // Run first cycle immediately
     this.timer = setInterval(() => {
       this.poll().catch((err) => {
@@ -82,6 +99,12 @@ class MarketDataWorker {
 
     for (const quote of preferredQuotes) {
       if (!quote.symbol || !Number.isFinite(quote.buy) || !Number.isFinite(quote.sell)) {
+        continue;
+      }
+      // History records observed live prices only. Cached and closing quotes
+      // repeat an earlier price (e.g. every 5 minutes all weekend) and add no
+      // information; the last live row already is the close.
+      if (quote.isStale || quote.priceType === 'cached') {
         continue;
       }
 
@@ -148,4 +171,5 @@ const workerInstance = new MarketDataWorker();
 
 module.exports = workerInstance;
 module.exports.MarketDataWorker = MarketDataWorker;
+module.exports.warnIfHolidaysMissing = warnIfHolidaysMissing;
 

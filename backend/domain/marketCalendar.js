@@ -17,22 +17,23 @@
  * until the next one.
  *
  * Public holidays move every year (religious holidays follow the lunar
- * calendar), so they are configured, not hard-coded:
- *   MARKET_HOLIDAYS=2026-01-01,2026-03-20,2026-04-23,...   (YYYY-MM-DD)
+ * calendar). The built-in list lives in config/marketHolidays.js; the
+ * MARKET_HOLIDAYS environment variable adds dates without a release:
+ *   MARKET_HOLIDAYS=2028-01-01,2028-02-26,...   (YYYY-MM-DD)
  */
 const { businessTimeZone, localDateString, localDayRange } = require('../utils/timeZone');
+const { BUILT_IN_HOLIDAYS } = require('../config/marketHolidays');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SATURDAY = 6;
 const SUNDAY = 0;
 
 function holidays() {
-  return new Set(
-    String(process.env.MARKET_HOLIDAYS || '')
-      .split(',')
-      .map((value) => value.trim())
-      .filter((value) => DATE_RE.test(value)),
-  );
+  const configured = String(process.env.MARKET_HOLIDAYS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => DATE_RE.test(value));
+  return new Set([...BUILT_IN_HOLIDAYS, ...configured]);
 }
 
 /** 'YYYY-MM-DD' shifted by `days` calendar days. */

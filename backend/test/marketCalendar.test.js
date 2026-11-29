@@ -189,3 +189,33 @@ test('a provider timeout is not retried (the wait would double past the client d
     clearMarketDataCache();
   }
 });
+
+test('built-in holiday lists: valid, sorted, unique dates in their year', () => {
+  const { TURKISH_MARKET_HOLIDAYS } = require('../config/marketHolidays');
+  for (const [year, dates] of Object.entries(TURKISH_MARKET_HOLIDAYS)) {
+    assert.equal(new Set(dates).size, dates.length, `${year}: duplicates`);
+    assert.deepEqual([...dates].sort(), dates, `${year}: sorted`);
+    for (const d of dates) {
+      assert.match(d, /^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(d.slice(0, 4), year);
+      assert.equal(new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10), d, `${d} is a real date`);
+    }
+  }
+});
+
+test('2027 bayram days close the physical market and TCMB without any configuration', () => withHolidays(undefined, () => {
+  // Ramazan Bayramı 2027-03-09 (Tuesday), 12:00 Istanbul.
+  const bayram = marketSession(new Date('2027-03-09T09:00:00.000Z'));
+  assert.equal(bayram.state, 'partial');
+  assert.equal(bayram.reason, 'holiday');
+  assert.equal(bayram.physical.open, false);
+  assert.equal(bayram.global.open, true);
+  // Reopens Friday 2027-03-12 00:00 Istanbul.
+  assert.equal(bayram.physical.reopensAt, '2027-03-11T21:00:00.000Z');
+  // Monday's TCMB rates stay current through the bayram until Friday.
+  assert.equal(previousBusinessDay('2027-03-12'), '2027-03-08');
+  // The eve (arefe, half day) is a normal trading day.
+  assert.equal(isBusinessDay('2027-03-08'), true);
+  // Kurban Bayramı: Monday 2027-05-17 is not a business day.
+  assert.equal(isBusinessDay('2027-05-17'), false);
+}));

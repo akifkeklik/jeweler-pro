@@ -2,6 +2,7 @@ const providers = require('../providers');
 const MarketDataProvider = require('../providers/marketDataProvider');
 const TheoreticalEngine = require('../providers/theoreticalEngine');
 const health = require('../providers/providerHealth');
+const { marketSession, isQuoteMarketClosed } = require('../domain/marketCalendar');
 
 const cache = new Map();
 const inFlight = new Map();
@@ -40,6 +41,8 @@ const listProviders = () => providers.map((p) => p.metadata());
 const quoteTime = (quote) => new Date(quote.sourceTimestamp || quote.updatedAt).getTime();
 
 function isFresh(quote, provider) {
+  // Providers with a publication calendar (TCMB) define freshness themselves.
+  if (typeof provider.isQuoteFresh === 'function') return provider.isQuoteFresh(quote, new Date());
   const ts = quoteTime(quote);
   return Number.isFinite(ts) && (Date.now() - ts <= provider.maxAgeMs);
 }
@@ -86,6 +89,7 @@ async function fetchProvider(provider) {
         quotes: [],
         cachedAt: Date.now(),
         stale: false,
+        outcome: 'not_configured',
         error: 'Provider yapılandırılmamış',
       };
     }
@@ -95,10 +99,10 @@ async function fetchProvider(provider) {
       const reason = `Devre kesici açık (art arda hata / istek sınırı); ${h.retryAt} sonrası yeniden denenecek`;
       if (cached?.quotes?.length) {
         return {
-          quotes: cached.quotes.map((q) => ({ ...q, isStale: true, priceType: 'cached' })), cachedAt: cached.cachedAt, stale: true, error: reason,
+          quotes: cached.quotes.map((q) => ({ ...q, isStale: true, priceType: 'cached' })), cachedAt: cached.cachedAt, stale: true, outcome: 'circuit_open', error: reason,
         };
       }
-      return { quotes: [], cachedAt: Date.now(), stale: false, error: reason };
+      return { quotes: [], cachedAt: Date.now(), stale: false, outcome: 'circuit_open', error: reason };
     }
 
     let lastError;
@@ -125,14 +129,15 @@ async function fetchProvider(provider) {
         if (quotes.length > 0) {
           cache.set(provider.id, result);
         } else {
-          // Reachable but nothing current (e.g. TCMB on a weekend): not "ok".
+          // Reachable but nothing current (e.g. a feed frozen over the weekend): not "ok".
+          result.outcome = 'no_fresh_quotes';
           result.error = 'Sağlayıcıdan güncel (taze) kotasyon alınamadı';
         }
         return result;
       } catch (error) {
         lastError = error;
         health.recordFailure(provider.id, error);
-        if (!health.isTransient(error) || !health.allowRequest(provider.id)) break;
+        if (!health.isTransient(error) || health.isTimeout(error) || !health.allowRequest(provider.id)) break;
         if (attempt + 1 < MAX_ATTEMPTS && RETRY_BASE_MS > 0) {
           // Exponential backoff with jitter before the retry.
           await sleep(RETRY_BASE_MS * 2 ** attempt + Math.floor(Math.random() * RETRY_BASE_MS));
@@ -151,6 +156,7 @@ async function fetchProvider(provider) {
         quotes: staleQuotes,
         cachedAt: cached.cachedAt,
         stale: true,
+        outcome: 'unreachable',
         error: 'Provider erişilemiyor; önbellekteki veri gösteriliyor',
       };
     }
@@ -159,6 +165,7 @@ async function fetchProvider(provider) {
       quotes: [],
       cachedAt: Date.now(),
       stale: false,
+      outcome: 'unreachable',
       error: lastError?.message || 'Provider erişilemiyor',
     };
   })();
@@ -171,13 +178,47 @@ async function fetchProvider(provider) {
   }
 }
 
-async function getMarketData() {
+/**
+ * A provider without publisher timestamps (`timestampSource: 'received'`)
+ * stamps quotes with our receive time, so a feed frozen at Friday's close
+ * would look live all weekend. While a quote's market is closed such quotes
+ * are therefore downgraded to closing prices: shown, never used for pricing
+ * (pricing accepts only non-stale live quotes). Publisher-timestamped quotes
+ * need no adjustment: their own timestamps age them out.
+ */
+function applySession(quotes, provider, session) {
+  if (provider.timestampSource !== 'received' || session.state === 'open') return quotes;
+  return quotes.map((quote) => (isQuoteMarketClosed(quote, session)
+    ? { ...quote, isStale: true, priceType: 'cached', marketClosed: true }
+    : quote));
+}
+
+/** Every provider status the API reports (the frontend translates each one). */
+const PROVIDER_STATUSES = ['ok', 'stale', 'closed', 'unavailable', 'unconfigured'];
+
+/** → one of PROVIDER_STATUSES */
+function providerStatus({ outcome, error, stale, quotes }, session) {
+  if (outcome === 'not_configured') return 'unconfigured';
+  const list = quotes || [];
+  // Nothing current while a market is closed is expected, not a fault. An
+  // unreachable provider stays "unavailable" even at the weekend.
+  if (session.state !== 'open') {
+    if (outcome === 'no_fresh_quotes') return 'closed';
+    if (!error && list.length > 0 && list.every((q) => q.marketClosed)) return 'closed';
+  }
+  if (error) return list.length ? 'stale' : 'unavailable';
+  return stale ? 'stale' : 'ok';
+}
+
+async function getMarketData({ now = new Date() } = {}) {
+  const session = marketSession(now);
   const results = await Promise.all(
     providers.map(async (provider) => {
       const fetchResult = await fetchProvider(provider);
       return {
         provider: provider.metadata(),
         ...fetchResult,
+        quotes: applySession(fetchResult.quotes || [], provider, session),
       };
     })
   );
@@ -231,13 +272,14 @@ async function getMarketData() {
 
   return {
     updatedAt: nowIso,
-    providers: results.map(({ provider, quotes, error, stale, cachedAt }) => ({
+    session,
+    providers: results.map(({ provider, quotes, error, outcome, stale, cachedAt }) => ({
       ...provider,
       health: health.snapshot(provider.id),
       updatedAt: quotes?.[0]?.updatedAt || null,
       quoteCount: quotes?.length || 0,
       cachedAt: cachedAt || null,
-      status: error ? (quotes?.length ? 'stale' : 'unavailable') : (stale ? 'stale' : 'ok'),
+      status: providerStatus({ outcome, error, stale, quotes }, session),
       error: error || null,
     })),
     quotes: allQuotes,
@@ -279,6 +321,7 @@ module.exports = {
   clearMarketDataCache,
   expireRefreshableCache,
   CACHE_TTL_MS,
+  PROVIDER_STATUSES,
   isFresh,
   isValidQuote,
 };

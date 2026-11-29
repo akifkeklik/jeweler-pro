@@ -110,6 +110,16 @@ function isTransient(error) {
   return true;
 }
 
+/**
+ * Timeouts are transient but not retried: the request already used the
+ * provider's whole time budget, and a retry would double the latency of the
+ * price screens (past the client's own deadline).
+ */
+function isTimeout(error) {
+  const code = error?.code;
+  return code === 'ECONNABORTED' || code === 'ETIMEDOUT' || /\btimeout\b/i.test(String(error?.message || ''));
+}
+
 function snapshot(id, now = Date.now()) {
   const h = healthOf(id);
   return {
@@ -131,5 +141,5 @@ function reset() {
 }
 
 module.exports = {
-  FAILURE_THRESHOLD, allowRequest, recordSuccess, recordFailure, rateLimitDelay, isTransient, snapshot, reset,
+  FAILURE_THRESHOLD, allowRequest, recordSuccess, recordFailure, rateLimitDelay, isTransient, isTimeout, snapshot, reset,
 };

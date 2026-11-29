@@ -31,7 +31,7 @@ test('market data normalizes TCMB quotes and keeps provider metadata', async () 
     });
     assert.equal(tcmb.status, 'ok');
     assert.equal(tcmb.quoteCount, 1);
-    assert.equal(data.providers.find((provider) => provider.id === 'hasfiyat').status, 'unavailable');
+    assert.equal(data.providers.find((provider) => provider.id === 'hasfiyat').status, 'unconfigured');
     assert.deepEqual(data.preferredQuotes, [usd]);
   } finally {
     axios.get = originalGet;

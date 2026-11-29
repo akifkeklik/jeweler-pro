@@ -9,10 +9,10 @@
     <div class="providers-grid">
       <div v-for="p in providers" :key="p.id" class="provider-box">
         <div class="provider-header">
-          <span class="status-indicator-dot" :class="p.status === 'ok' ? 'ok' : p.status === 'stale' ? 'warn' : 'err'"></span>
+          <span class="status-indicator-dot" :class="p.status === 'ok' ? 'ok' : p.status === 'stale' || p.status === 'closed' ? 'warn' : p.status === 'unconfigured' ? 'off' : 'err'"></span>
           <strong>{{ p.name }}</strong>
           <span class="jp-badge ml-auto" :class="p.status === 'ok' ? 'jp-badge-success' : p.status === 'stale' ? 'jp-badge-warning' : 'jp-badge-neutral'">
-            {{ p.status === 'ok' ? $t('settings.market.quotes', { count: p.quoteCount }) : p.status === 'stale' ? $t('common.stale') : $t('settings.market.notConfigured') }}
+            {{ providerLabel(p) }}
           </span>
         </div>
         <p class="setting-hint mt-1 mb-0">{{ providerDescription(p.id) }}</p>
@@ -53,6 +53,12 @@ export default defineComponent({
     this.refresh();
   },
   methods: {
+    providerLabel(p: ProviderStatus) {
+      if (p.status === 'ok') return t('settings.market.quotes', { count: p.quoteCount });
+      if (p.status === 'stale') return t('common.stale');
+      if (p.status === 'unconfigured') return t('settings.market.notConfigured');
+      return tOptional(`market.providerStatus.${p.status}`, p.status);
+    },
     providerDescription(id: string) {
       return tOptional(`settings.market.descriptions.${id}`, t('settings.market.descriptions.generic'));
     },
@@ -108,6 +114,10 @@ export default defineComponent({
   background: var(--jp-warning);
 }
 .status-indicator-dot.err {
+  background: var(--jp-danger);
+}
+
+.status-indicator-dot.off {
   background: var(--jp-text-subtle);
 }
 </style>

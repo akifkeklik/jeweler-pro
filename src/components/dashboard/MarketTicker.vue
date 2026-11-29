@@ -14,8 +14,8 @@
         <span class="quote-name">{{ $instrument(quote.symbol, quote.type) }}</span>
         <span class="quote-val alis" :title="$t('market.buyLabel')">{{ $t('market.buyShort') }}: {{ quote.buyFormatted }}</span>
         <span class="quote-val satis" :title="$t('market.sellLabel')">{{ $t('market.sellShort') }}: {{ quote.sellFormatted }}</span>
-        <span class="jp-badge" :class="quote.status === 'live' ? 'jp-badge-success' : 'jp-badge-warning'">
-          {{ quote.status === 'live' ? $t('market.live') : $t('market.cached') }}
+        <span class="jp-badge" :class="badgeClass(quote.status)">
+          {{ quote.status === 'live' ? $t('market.live') : quote.status === 'closing' ? $t('market.closing') : $t('market.cached') }}
         </span>
       </div>
       <span v-if="!displayQuotes.length" class="text-caption text-disabled">
@@ -40,8 +40,14 @@ import { createAutoRefresh } from '@/services/autoRefresh';
 import type { SettingsState } from '@/services/settings';
 import { money, t } from '@/i18n';
 
-type TickerQuote = MarketQuote & { status: 'live' | 'stale' };
+type TickerQuote = Omit<MarketQuote, 'status'> & { status: 'live' | 'closing' | 'stale' };
 type AutoRefresh = ReturnType<typeof createAutoRefresh>;
+
+/** A quote frozen because its market is closed is a closing price, not a fault. */
+function tickerStatus(quote: MarketQuote): TickerQuote['status'] {
+  if (quote.freshness === 'closing') return 'closing';
+  return quote.isStale ? 'stale' : 'live';
+}
 
 /**
  * Live market strip: the first four preferred quotes. Refreshes on the
@@ -76,6 +82,10 @@ export default defineComponent({
     this.autoRefresh?.stop();
   },
   methods: {
+    badgeClass(status: TickerQuote['status']) {
+      if (status === 'live') return 'jp-badge-success';
+      return status === 'closing' ? 'jp-badge-neutral' : 'jp-badge-warning';
+    },
     open() {
       this.$router.push('/prices');
     },
@@ -83,7 +93,7 @@ export default defineComponent({
       this.error = '';
       try {
         const state = await marketPriceService.loadPrices(force);
-        this.quotes = (state.preferredQuotes || []).map((q) => ({ ...q, status: q.isStale ? 'stale' : 'live' }));
+        this.quotes = (state.preferredQuotes || []).map((q) => ({ ...q, status: tickerStatus(q) }));
         if (!this.quotes.length && state.error) this.error = state.error;
       } catch {
         this.quotes = [];

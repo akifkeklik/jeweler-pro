@@ -88,6 +88,7 @@ Jeweler Pro models these rules explicitly instead of approximating them. Money i
 
 ### 7) Market data
 - TCMB and GenelPara providers with **circuit breakers**, live-over-stale failover and quota awareness.
+- **Market calendar**: at weekends and on public holidays the price screens show the last close, labelled as such, with the reopening time. FX and the gold ounce close for the weekend, while Kapalıçarşı gold still trades on Saturday. Closing prices are display only: a sale is never priced from them.
 
 ### 8) Multi-business and access control
 - Tenant isolation at the data layer: an unscoped query **throws instead of leaking**.
@@ -179,7 +180,7 @@ If any step fails, nothing is written. Cancelling a sale **reverses** its journa
 
 **Hosted:** [jeweler-pro.vercel.app](https://jeweler-pro.vercel.app), signed in as **`demo@jewelerpro.test`** / **`Demo-Jeweler-Pro-2026`**. The demo account has the *branch manager* role: it can use sales, stock, cash, reports and the ledger, but cannot manage users. The data is shared sample data and may be reset at any time. The API runs on a free instance that sleeps after 15 minutes without traffic, so the first request after a pause can take about a minute.
 
-> **Note on market prices in the hosted demo.** Live gold prices come from Turkish market data feeds, which do not serve requests from foreign data-centre addresses. Because the hosted API runs in Frankfurt, the price panels stay empty there, and currency rates are not published at weekends. Prices are live when the app runs locally (`npm run demo`). For production use, a licensed price feed is configured through environment variables, with no code change. By design, the app never prices a sale from missing or stale market data: it stops the sale instead of using a wrong price.
+> **Note on market prices in the hosted demo.** Live gold prices come from Turkish market data feeds, which do not serve requests from foreign data-centre addresses. Because the hosted API runs in Frankfurt, the feeds show as unreachable there, and the price panels fall back to the last recorded prices when there are any. Prices are live when the app runs locally (`npm run demo`). For production use, a licensed price feed is configured through environment variables, with no code change. By design, the app never prices a sale from missing or stale market data: it stops the sale instead of using a wrong price.
 
 **In your own Codespace:** click **Open in GitHub Codespaces** above.
 - The codespace installs everything and starts the demo.

@@ -8,6 +8,7 @@ const priceRefreshRateLimit = require('../middleware/priceRateLimit');
 const { getMarketData, expireRefreshableCache, getProviderHealth } = require('../services/marketDataService');
 const { MAX_QUOTE_AGE_MS } = require('../services/finance/metalPricing');
 const marketDataWorker = require('../services/marketDataWorker');
+const { findLastCloseQuotes } = require('../services/lastCloseQuotes');
 
 /**
  * Backward-compatible TCMB response used by existing consumers and tests.
@@ -26,8 +27,16 @@ async function getTcmbCurrencies() {
   }
 }
 
-function freshnessOf(quote) {
+/**
+ * live        usable for pricing (fresh, real quote)
+ * closing     the market is closed; last close, display only
+ * delayed     cached / last known during an outage, display only
+ * indicative  theoretical reference, never used for transactions
+ */
+function freshnessOf(quote, session) {
   if (quote.isCalculated || quote.priceType === 'indicative') return 'indicative';
+  if (quote.marketClosed) return 'closing';
+  if (quote.lastClose) return session && session.state !== 'open' ? 'closing' : 'delayed';
   if (quote.isStale || quote.priceType === 'cached') return 'delayed';
   const ts = new Date(quote.sourceTimestamp || quote.updatedAt).getTime();
   if (!Number.isFinite(ts) || Date.now() - ts > MAX_QUOTE_AGE_MS) return 'delayed';
@@ -37,7 +46,7 @@ function freshnessOf(quote) {
 /**
  * Normalizes quote object with both bid/ask and buy/sell fields for API clients.
  */
-function enrichQuote(quote) {
+function enrichQuote(quote, session) {
   const buy = Number(quote.buy);
   const sell = Number(quote.sell);
   const spread = quote.spread !== undefined ? quote.spread : Number(Math.abs(sell - buy).toFixed(4));
@@ -59,14 +68,23 @@ function enrichQuote(quote) {
     sourceTimestamp: quote.sourceTimestamp || quote.updatedAt || null,
     fetchedAt: quote.fetchedAt || new Date().toISOString(),
     status: isStale ? 'stale' : 'live',
-    // live: usable for pricing (fresh, real quote); delayed: display only;
-    // indicative: theoretical reference, never used for transactions.
-    freshness: freshnessOf(quote),
+    freshness: freshnessOf(quote, session),
     isStale,
     priceType: quote.priceType || (isStale ? 'cached' : 'live'),
     isCalculated: Boolean(quote.isCalculated),
     changeRate: quote.changeRate || 0,
     formula: quote.formula || null,
+  };
+}
+
+/** Currency row of the TCMB panel; `asOf` dates the rate, `isStale` marks a non-current one. */
+function toCurrencyRow(quote) {
+  return {
+    currency: quote.symbol.replace('/TRY', '/TL'),
+    buyPrice: quote.buy.toFixed(4),
+    sellPrice: quote.sell.toFixed(4),
+    asOf: quote.sourceTimestamp || quote.updatedAt || null,
+    isStale: Boolean(quote.isStale),
   };
 }
 
@@ -80,21 +98,25 @@ router.get('/', requirePermission('prices:read'), asyncHandler(async (req, res) 
   // TCMB specific currencies for backward compatibility
   let tcmbPrices = (marketData.quotes || [])
     .filter((quote) => quote.source === 'tcmb')
-    .map((quote) => ({
-      currency: quote.symbol,
-      buyPrice: quote.buy.toFixed(4),
-      sellPrice: quote.sell.toFixed(4),
-    }));
+    .map(toCurrencyRow);
 
   // Fallback to active free market currencies if TCMB is temporarily down
   if (tcmbPrices.length === 0) {
     tcmbPrices = (marketData.preferredQuotes || [])
       .filter((quote) => quote.asset === 'currency')
-      .map((quote) => ({
-        currency: quote.symbol.replace('/TRY', '/TL'),
-        buyPrice: quote.buy.toFixed(4),
-        sellPrice: quote.sell.toFixed(4),
-      }));
+      .map(toCurrencyRow);
+  }
+
+  // Symbols with no quote at all (market closed, feed unreachable) get their
+  // last recorded live quote, for display only.
+  const session = marketData.session;
+  const closingQuotes = await findLastCloseQuotes({
+    excludeSymbols: (marketData.preferredQuotes || []).map((quote) => quote.symbol),
+  });
+  if (tcmbPrices.length === 0) {
+    const closingCurrencies = closingQuotes.filter((quote) => quote.asset === 'currency');
+    const official = closingCurrencies.filter((quote) => quote.source === 'tcmb');
+    tcmbPrices = (official.length ? official : closingCurrencies).map(toCurrencyRow);
   }
 
   // Retrieve latest distinct prices from MongoDB
@@ -106,17 +128,22 @@ router.get('/', requirePermission('prices:read'), asyncHandler(async (req, res) 
   }
 
   // Format market data quotes with rich metadata
+  const enrich = (quote) => enrichQuote(quote, session);
   const enrichedMarketData = {
     updatedAt: marketData.updatedAt,
+    session,
     providers: marketData.providers,
-    quotes: (marketData.quotes || []).map(enrichQuote),
-    preferredQuotes: (marketData.preferredQuotes || []).map(enrichQuote),
-    indicativeQuotes: (marketData.indicativeQuotes || []).map(enrichQuote),
+    quotes: (marketData.quotes || []).map(enrich),
+    preferredQuotes: (marketData.preferredQuotes || []).map(enrich),
+    indicativeQuotes: (marketData.indicativeQuotes || []).map(enrich),
+    // Display only; never part of preferredQuotes, so never used for pricing.
+    closingQuotes: closingQuotes.map(enrich),
     isStale: marketData.preferredQuotes.some((q) => q.isStale),
   };
 
   res.json({
     timestamp: marketData.updatedAt,
+    marketSession: session,
     currencies: tcmbPrices,
     prices: dbPrices,
     marketData: enrichedMarketData,
@@ -151,12 +178,14 @@ router.post('/refresh', requirePermission('prices:read'), priceRefreshRateLimit,
   expireRefreshableCache();
   const refreshedData = await marketDataWorker.poll();
 
-  const preferredQuotes = (refreshedData?.preferredQuotes || []).map(enrichQuote);
-  const indicativeQuotes = (refreshedData?.indicativeQuotes || []).map(enrichQuote);
+  const session = refreshedData?.session;
+  const preferredQuotes = (refreshedData?.preferredQuotes || []).map((quote) => enrichQuote(quote, session));
+  const indicativeQuotes = (refreshedData?.indicativeQuotes || []).map((quote) => enrichQuote(quote, session));
 
   res.json({
     success: true,
     timestamp: refreshedData?.updatedAt || new Date().toISOString(),
+    marketSession: session || null,
     preferredQuotes,
     indicativeQuotes,
     providers: refreshedData?.providers || [],

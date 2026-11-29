@@ -10,7 +10,7 @@
 
 - [ ] One topic, roughly under 400 changed lines (lockfiles and generated locales excluded)
 - [ ] `npm run lint`, `npm run typecheck`, `npm test` and `npm --prefix backend test` pass locally
-- [ ] I have read and understood every line, including any AI-generated code
+- [ ] I have read and understood every line
 - [ ] Business-data queries filter by `businessId` (no unexplained `skipTenantGuard`)
 - [ ] Money and gold use integer minor units and BigInt helpers
 - [ ] New or removed routes are reflected in `docs/openapi.json`

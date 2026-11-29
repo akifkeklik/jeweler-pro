@@ -2,7 +2,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const Price = require('../models/Price');
-const { findLastCloseQuotes } = require('../services/lastCloseQuotes');
+const { findLastCloseQuotes, clearLastCloseCache } = require('../services/lastCloseQuotes');
 
 const NOW = new Date('2026-11-29T09:00:00.000Z'); // Sunday
 const at = (iso) => new Date(iso);
@@ -11,6 +11,7 @@ describe('last close quotes (display-only fallback)', () => {
   before(async () => {
     await mongoose.connect(process.env.MONGO_URI.replace(/\/[^/?]*(\?|$)/, '/last_close_quotes$1'));
     await Price.deleteMany({});
+    clearLastCloseCache();
     const base = { currency: 'TRY', isStale: false, priceType: 'live' };
     await Price.insertMany([
       // Friday close is the latest live HAS_ALTIN row.
@@ -45,5 +46,27 @@ describe('last close quotes (display-only fallback)', () => {
   it('skips symbols that already have a quote', async () => {
     const quotes = await findLastCloseQuotes({ now: NOW, excludeSymbols: ['HAS_ALTIN'] });
     assert.deepEqual(quotes.map((q) => q.symbol), ['USD/TL']);
+  });
+
+  it('scans the history at most once a minute', async () => {
+    clearLastCloseCache();
+    await findLastCloseQuotes({ now: NOW });
+    await Price.create({ symbol: 'EUR/TL', type: 'EUR', buy: 48, sell: 48.2, source: 'tcmb', priceType: 'live', isStale: false, createdAt: at('2026-11-27T13:00:00Z') });
+    const cached = await findLastCloseQuotes({ now: new Date(NOW.getTime() + 30 * 1000) });
+    assert.equal(cached.some((q) => q.symbol === 'EUR/TL'), false, 'served from cache');
+    const refreshed = await findLastCloseQuotes({ now: new Date(NOW.getTime() + 61 * 1000) });
+    assert.equal(refreshed.some((q) => q.symbol === 'EUR/TL'), true, 'refreshed after the TTL');
+  });
+
+  it('the worker records live quotes only, never cached or closing repeats', async () => {
+    const { MarketDataWorker } = require('../services/marketDataWorker');
+    const worker = new MarketDataWorker();
+    const before = await Price.countDocuments({ symbol: 'GUMUS_GRAM' });
+    await worker.persistQuotesToDatabase([
+      { symbol: 'GUMUS_GRAM', buy: 50, sell: 52, source: 'genelpara', isStale: true, priceType: 'cached', marketClosed: true },
+    ]);
+    assert.equal(await Price.countDocuments({ symbol: 'GUMUS_GRAM' }), before);
+    await worker.persistQuotesToDatabase([{ symbol: 'GUMUS_GRAM', buy: 50, sell: 52, source: 'genelpara', priceType: 'live' }]);
+    assert.equal(await Price.countDocuments({ symbol: 'GUMUS_GRAM' }), before + 1);
   });
 });

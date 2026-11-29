@@ -193,7 +193,7 @@ All optional; secrets stay in environment variables, never in the code.
 | `MARKET_DATA_BREAKER_THRESHOLD` | 3 | consecutive failures before a provider's circuit opens |
 | `MARKET_DATA_BREAKER_COOLDOWN_MS` | 60000 | first cooldown (doubles, max 10 min) |
 | `MARKET_DATA_RETRY_BASE_MS` | 250 | backoff base for the single retry |
-| `MARKET_HOLIDAYS` | unset | extra public holidays, `YYYY-MM-DD` comma-separated, on top of the built-in list in `config/marketHolidays.js` (currently 2027). TCMB publishes no rates and the physical gold market is closed on them. Religious holidays move: add each new year to the built-in list before it starts |
+| `MARKET_HOLIDAYS` | unset | extra public holidays, `YYYY-MM-DD` comma-separated, on top of the built-in list in `config/marketHolidays.js` (currently 2026–2027). TCMB publishes no rates and the physical gold market is closed on them. Religious holidays move: add each new year to the built-in list before it starts |
 | `MARKET_LAST_CLOSE_LOOKBACK_DAYS` | 10 | how far back the price screens look for a last close when a market is closed or a feed is down |
 
 ## 7. Quality gates

@@ -36,6 +36,11 @@ function holidays() {
   return new Set([...BUILT_IN_HOLIDAYS, ...configured]);
 }
 
+/** Years that have at least one holiday configured ('2027', ...). */
+function holidayYears() {
+  return new Set([...holidays()].map((date) => date.slice(0, 4)));
+}
+
 /** 'YYYY-MM-DD' shifted by `days` calendar days. */
 function addDays(dateString, days) {
   const [y, m, d] = dateString.split('-').map(Number);
@@ -157,6 +162,7 @@ module.exports = {
   weekdayOf,
   isBusinessDay,
   previousBusinessDay,
+  holidayYears,
   marketSession,
   marketGroupOf,
   isQuoteMarketClosed,

@@ -276,3 +276,17 @@ test('API freshness: official for current TCMB rates, closing for frozen quotes'
   assert.equal(enrichQuote({ ...base, rateKind: 'official', isStale: true, lastClose: true }, { state: 'closed' }).freshness, 'closing');
   assert.equal(enrichQuote({ ...base, source: 'genelpara', marketClosed: true, isStale: true }).freshness, 'closing');
 });
+
+test('start-up warns when the current year has no holiday list', () => withHolidays(undefined, () => {
+  const { warnIfHolidaysMissing } = require('../services/marketDataWorker');
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (msg) => warnings.push(msg);
+  try {
+    assert.equal(warnIfHolidaysMissing(new Date('2027-06-01T09:00:00Z')), false);
+    assert.equal(warnIfHolidaysMissing(new Date('2030-06-01T09:00:00Z')), true);
+    assert.match(warnings[0], /2030 resmî tatil listesi yok/);
+  } finally {
+    console.warn = originalWarn;
+  }
+}));

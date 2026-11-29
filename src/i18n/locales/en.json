@@ -816,6 +816,7 @@
   "colRecordedAt": "Recorded",
   "noRecorded": "No prices recorded.",
   "closing": "Close",
+  "official": "Official rate",
   "lastKnown": "Last known",
   "marketClosed": "Market closed",
   "marketPartial": "FX market closed",
@@ -824,7 +825,7 @@
   "ratesAsOf": "As of {date}",
   "noQuotesClosed": "The market is closed and no closing prices are recorded.",
   "notice": {
-   "weekend": "Currency and gold markets are closed for the weekend. Prices shown are the last close; markets reopen {time}.",
+   "weekend": "Currency and gold markets are closed for the weekend. Gold and free-market prices are the last close, central bank rates the last published official rates; markets reopen {time}.",
    "saturday": "FX and gold-ounce markets are closed for the weekend; currency prices are the last close. Physical gold prices keep updating today.",
    "holiday": "Today is a public holiday: the central bank publishes no rates and the physical gold market is closed. Affected prices are the last close.",
    "sales": "Closing prices are never used for sales automatically; enter the price manually at the sale if needed."

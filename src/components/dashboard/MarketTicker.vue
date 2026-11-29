@@ -15,7 +15,7 @@
         <span class="quote-val alis" :title="$t('market.buyLabel')">{{ $t('market.buyShort') }}: {{ quote.buyFormatted }}</span>
         <span class="quote-val satis" :title="$t('market.sellLabel')">{{ $t('market.sellShort') }}: {{ quote.sellFormatted }}</span>
         <span class="jp-badge" :class="badgeClass(quote.status)">
-          {{ quote.status === 'live' ? $t('market.live') : quote.status === 'closing' ? $t('market.closing') : $t('market.cached') }}
+          {{ statusLabel(quote.status) }}
         </span>
       </div>
       <span v-if="!displayQuotes.length" class="text-caption text-disabled">
@@ -40,12 +40,13 @@ import { createAutoRefresh } from '@/services/autoRefresh';
 import type { SettingsState } from '@/services/settings';
 import { money, t } from '@/i18n';
 
-type TickerQuote = Omit<MarketQuote, 'status'> & { status: 'live' | 'closing' | 'stale' };
+type TickerQuote = Omit<MarketQuote, 'status'> & { status: 'live' | 'official' | 'closing' | 'stale' };
 type AutoRefresh = ReturnType<typeof createAutoRefresh>;
 
 /** A quote frozen because its market is closed is a closing price, not a fault. */
 function tickerStatus(quote: MarketQuote): TickerQuote['status'] {
   if (quote.freshness === 'closing') return 'closing';
+  if (quote.freshness === 'official') return 'official';
   return quote.isStale ? 'stale' : 'live';
 }
 
@@ -84,7 +85,13 @@ export default defineComponent({
   methods: {
     badgeClass(status: TickerQuote['status']) {
       if (status === 'live') return 'jp-badge-success';
+      if (status === 'official') return 'jp-badge-info';
       return status === 'closing' ? 'jp-badge-neutral' : 'jp-badge-warning';
+    },
+    statusLabel(status: TickerQuote['status']) {
+      if (status === 'live') return t('market.live');
+      if (status === 'official') return t('market.official');
+      return status === 'closing' ? t('market.closing') : t('market.cached');
     },
     open() {
       this.$router.push('/prices');

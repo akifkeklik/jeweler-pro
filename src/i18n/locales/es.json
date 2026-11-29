@@ -816,6 +816,7 @@
   "colRecordedAt": "Registrado",
   "noRecorded": "No hay precios registrados.",
   "closing": "Cierre",
+  "official": "Tipo oficial",
   "lastKnown": "Último conocido",
   "marketClosed": "Mercado cerrado",
   "marketPartial": "Mercado de divisas cerrado",
@@ -824,7 +825,7 @@
   "ratesAsOf": "Al {date}",
   "noQuotesClosed": "Mercado cerrado; no hay precios de cierre registrados.",
   "notice": {
-   "weekend": "Los mercados de divisas y oro cierran el fin de semana. Los precios mostrados son del último cierre; reabren {time}.",
+   "weekend": "Los mercados de divisas y oro cierran el fin de semana. Los precios del oro y del mercado libre son del último cierre; los tipos del banco central, los últimos oficiales publicados. Reabren {time}.",
    "saturday": "Los mercados de divisas y de la onza cierran el fin de semana; las divisas muestran el último cierre. Los precios del oro físico se siguen actualizando hoy.",
    "holiday": "Hoy es festivo: el banco central no publica tipos y el mercado de oro físico está cerrado. Los precios afectados son del último cierre.",
    "sales": "Los precios de cierre nunca se usan automáticamente en ventas; introduzca el precio manualmente si hace falta."

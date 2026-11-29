@@ -816,6 +816,7 @@
   "colRecordedAt": "Erfasst",
   "noRecorded": "Keine Preise gespeichert.",
   "closing": "Schluss",
+  "official": "Amtlicher Kurs",
   "lastKnown": "Zuletzt bekannt",
   "marketClosed": "Markt geschlossen",
   "marketPartial": "Devisenmarkt geschlossen",
@@ -824,7 +825,7 @@
   "ratesAsOf": "Stand {date}",
   "noQuotesClosed": "Der Markt ist geschlossen; keine Schlusskurse gespeichert.",
   "notice": {
-   "weekend": "Devisen- und Goldmärkte sind am Wochenende geschlossen. Angezeigt werden die letzten Schlusskurse; die Märkte öffnen {time}.",
+   "weekend": "Devisen- und Goldmärkte sind am Wochenende geschlossen. Gold- und Freimarktpreise sind Schlusskurse, Zentralbankkurse die zuletzt veröffentlichten amtlichen Kurse; die Märkte öffnen {time}.",
    "saturday": "Devisen- und Unzenmärkte sind am Wochenende geschlossen; Devisenkurse sind Schlusskurse. Physische Goldpreise werden heute weiter aktualisiert.",
    "holiday": "Heute ist Feiertag: Die Zentralbank veröffentlicht keine Kurse und der physische Goldmarkt ist geschlossen. Betroffene Preise sind Schlusskurse.",
    "sales": "Schlusskurse werden bei Verkäufen nie automatisch verwendet; geben Sie den Preis bei Bedarf manuell ein."

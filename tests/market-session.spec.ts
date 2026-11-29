@@ -97,3 +97,9 @@ describe('market price service: session and closing quotes', () => {
     expect(marketPriceService.getHasGoldQuote()).toBeNull();
   });
 });
+
+describe('official reference rates', () => {
+  it('TCMB rates are labelled "Resmî kur", not "Canlı"', () => {
+    expect(quoteBadge(quote({ source: 'tcmb', freshness: 'official', rateKind: 'official' })).label).toBe('Resmî kur');
+  });
+});

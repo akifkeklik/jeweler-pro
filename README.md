@@ -174,7 +174,7 @@ If any step fails, nothing is written. Cancelling a sale **reverses** its journa
 | Backend | Node.js ≥ 22, Express 5, Mongoose 8, jsonwebtoken, helmet, zod, nodemailer |
 | Database | MongoDB 7 replica set (transactions required) |
 | Testing | Node test runner + mongodb-memory-server, Vitest + Vue Test Utils, Playwright |
-| Tooling | ESLint, Prettier, vue-tsc, GitHub Actions, Dependabot, Docker |
+| Tooling | ESLint, Prettier, vue-tsc, GitHub Actions, Docker |
 
 ## Live demo
 
@@ -283,7 +283,7 @@ Vercel rewrites `/api` and `/health` to the Render API, so the browser talks to 
 | **Financial correctness** | Hand-computed expected figures, reconciliation after every workflow, concurrency tests for overselling |
 | **API contract** | [`docs/openapi.json`](docs/openapi.json) covers every operation. A test fails if code and contract drift |
 | **Static analysis** | ESLint (0 errors, no file over 600 lines), strict `vue-tsc` (no `any`), locale completeness in all 8 languages |
-| **Supply chain** | `npm audit` (no high-severity runtime advisories), Dependabot, CodeQL, versioned base images |
+| **Supply chain** | `npm audit` (no high-severity runtime advisories), CodeQL, versioned base images |
 | **Delivery** | Protected `main`: squash-only PRs that merge only on green CI. Multi-stage, non-root Docker images with health checks, JSON logs in production, optional error webhook |
 
 ```bash

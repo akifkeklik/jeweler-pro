@@ -67,6 +67,8 @@ class TcmbProvider extends MarketDataProvider {
         spread: Number(Math.abs(sell - buy).toFixed(4)),
         source: this.id,
         priceType: 'live',
+        // A daily published reference rate, not a streaming market price.
+        rateKind: 'official',
         sourceTimestamp: publishedAt,
         updatedAt: publishedAt,
       };

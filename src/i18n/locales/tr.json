@@ -816,6 +816,7 @@
   "colRecordedAt": "Kayıt",
   "noRecorded": "Kayıtlı fiyat bulunmuyor.",
   "closing": "Kapanış",
+  "official": "Resmî kur",
   "lastKnown": "Son bilinen",
   "marketClosed": "Piyasa kapalı",
   "marketPartial": "Döviz piyasası kapalı",
@@ -824,7 +825,7 @@
   "ratesAsOf": "{date} tarihli",
   "noQuotesClosed": "Piyasa kapalı; kayıtlı kapanış fiyatı bulunmuyor.",
   "notice": {
-   "weekend": "Döviz ve altın piyasaları hafta sonu kapalı. Gösterilen fiyatlar son kapanış fiyatlarıdır; piyasalar {time} itibarıyla açılır.",
+   "weekend": "Döviz ve altın piyasaları hafta sonu kapalı. Altın ve serbest piyasa fiyatları son kapanış fiyatlarıdır, TCMB kurları son yayımlanan resmî kurlardır; piyasalar {time} itibarıyla açılır.",
    "saturday": "Döviz ve ons piyasaları hafta sonu kapalı; döviz fiyatları son kapanış fiyatlarıdır. Kapalıçarşı altın fiyatları bugün güncellenmeye devam ediyor.",
    "holiday": "Bugün resmî tatil: TCMB kur yayımlamaz ve Kapalıçarşı kapalıdır. Etkilenen fiyatlar son kapanış fiyatlarıdır.",
    "sales": "Kapanış fiyatları satışta otomatik kullanılmaz; gerekirse satış ekranında fiyatı elle girebilirsiniz."

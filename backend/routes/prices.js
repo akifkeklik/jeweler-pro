@@ -29,6 +29,7 @@ async function getTcmbCurrencies() {
 
 /**
  * live        usable for pricing (fresh, real quote)
+ * official    current official reference rate published once a day (TCMB)
  * closing     the market is closed; last close, display only
  * delayed     cached / last known during an outage, display only
  * indicative  theoretical reference, never used for transactions
@@ -36,6 +37,7 @@ async function getTcmbCurrencies() {
 function freshnessOf(quote, session) {
   if (quote.isCalculated || quote.priceType === 'indicative') return 'indicative';
   if (quote.marketClosed) return 'closing';
+  if (quote.rateKind === 'official' && !quote.isStale) return 'official';
   if (quote.lastClose) return session && session.state !== 'open' ? 'closing' : 'delayed';
   if (quote.isStale || quote.priceType === 'cached') return 'delayed';
   const ts = new Date(quote.sourceTimestamp || quote.updatedAt).getTime();
@@ -69,6 +71,7 @@ function enrichQuote(quote, session) {
     fetchedAt: quote.fetchedAt || new Date().toISOString(),
     status: isStale ? 'stale' : 'live',
     freshness: freshnessOf(quote, session),
+    rateKind: quote.rateKind || null,
     isStale,
     priceType: quote.priceType || (isStale ? 'cached' : 'live'),
     isCalculated: Boolean(quote.isCalculated),
@@ -226,3 +229,4 @@ router.get('/status', requirePermission('prices:read'), asyncHandler(async (req,
 
 module.exports = router;
 module.exports.getTcmbCurrencies = getTcmbCurrencies;
+module.exports.enrichQuote = enrichQuote;

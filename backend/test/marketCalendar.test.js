@@ -219,3 +219,60 @@ test('2027 bayram days close the physical market and TCMB without any configurat
   // Kurban Bayramı: Monday 2027-05-17 is not a business day.
   assert.equal(isBusinessDay('2027-05-17'), false);
 }));
+
+test('genelpara blocked (HTML / error) is unreachable, not "market closed", even at the weekend', async () => {
+  const originalGet = axios.get;
+  axios.get = async (url) => {
+    if (String(url).includes('tcmb')) throw new Error('offline');
+    return { data: '<html>Access denied</html>' }; // geo-filter block page
+  };
+  try {
+    await withHolidays(undefined, async () => {
+      clearMarketDataCache();
+      const sunday = await getMarketData({ now: SUNDAY });
+      const genelpara = sunday.providers.find((p) => p.id === 'genelpara');
+      assert.equal(genelpara.status, 'unavailable');
+      assert.match(genelpara.error, /beklenen biçimde değil/);
+    });
+  } finally {
+    axios.get = originalGet;
+    clearMarketDataCache();
+  }
+});
+
+test('genelpara: one failing list still returns the other', async () => {
+  const GenelparaProvider = require('../providers/genelparaProvider');
+  const originalGet = axios.get;
+  axios.get = async (url) => {
+    if (String(url).includes('list=doviz')) throw new Error('ECONNRESET');
+    return genelparaResponse(url);
+  };
+  try {
+    const quotes = await new GenelparaProvider().fetchQuotes();
+    assert.ok(quotes.some((q) => q.symbol === 'HAS_ALTIN'));
+  } finally {
+    axios.get = originalGet;
+  }
+});
+
+test('TCMB quotes are tagged as official reference rates', async () => {
+  const originalGet = axios.get;
+  axios.get = async () => ({
+    data: '<Tarih_Date Tarih="27.11.2026"><Currency Kod="USD"><ForexBuying>42.1</ForexBuying><ForexSelling>42.2</ForexSelling></Currency></Tarih_Date>',
+  });
+  try {
+    const [usd] = await new TcmbProvider().fetchQuotes();
+    assert.equal(usd.rateKind, 'official');
+    assert.equal(usd.priceType, 'live');
+  } finally {
+    axios.get = originalGet;
+  }
+});
+
+test('API freshness: official for current TCMB rates, closing for frozen quotes', () => {
+  const { enrichQuote } = require('../routes/prices');
+  const base = { symbol: 'USD/TL', buy: 42.1, sell: 42.2, source: 'tcmb', updatedAt: '2026-11-27T00:00:00.000Z' };
+  assert.equal(enrichQuote({ ...base, rateKind: 'official' }).freshness, 'official');
+  assert.equal(enrichQuote({ ...base, rateKind: 'official', isStale: true, lastClose: true }, { state: 'closed' }).freshness, 'closing');
+  assert.equal(enrichQuote({ ...base, source: 'genelpara', marketClosed: true, isStale: true }).freshness, 'closing');
+});

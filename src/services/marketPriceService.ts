@@ -19,7 +19,9 @@ export interface MarketQuote {
   isStale: boolean;
   priceType: 'live' | 'indicative' | 'cached' | 'manual';
   /** live: usable for pricing; closing: market closed (last close); delayed: outage; indicative: theoretical. */
-  freshness?: 'live' | 'closing' | 'delayed' | 'indicative';
+  freshness?: 'live' | 'official' | 'closing' | 'delayed' | 'indicative';
+  /** 'official': a daily published reference rate (TCMB), not a streaming price. */
+  rateKind?: 'official' | null;
   /** Frozen because its market is closed (weekend / holiday). */
   marketClosed?: boolean;
   /** Last recorded close of an instrument with no current quote. */

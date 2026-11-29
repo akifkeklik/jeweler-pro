@@ -816,6 +816,7 @@
   "colRecordedAt": "Enregistré",
   "noRecorded": "Aucun prix enregistré.",
   "closing": "Clôture",
+  "official": "Cours officiel",
   "lastKnown": "Dernier connu",
   "marketClosed": "Marché fermé",
   "marketPartial": "Marché des changes fermé",
@@ -824,7 +825,7 @@
   "ratesAsOf": "Au {date}",
   "noQuotesClosed": "Marché fermé ; aucun cours de clôture enregistré.",
   "notice": {
-   "weekend": "Les marchés des changes et de l’or sont fermés le week-end. Les prix affichés sont ceux de la dernière clôture ; réouverture {time}.",
+   "weekend": "Les marchés des changes et de l’or sont fermés le week-end. Les prix de l’or et du marché libre sont ceux de la dernière clôture, les cours de la banque centrale les derniers cours officiels publiés ; réouverture {time}.",
    "saturday": "Les marchés des changes et de l’once sont fermés le week-end ; les devises affichent la dernière clôture. Les prix de l’or physique sont encore mis à jour aujourd’hui.",
    "holiday": "Jour férié : la banque centrale ne publie pas de cours et le marché de l’or physique est fermé. Les prix concernés sont ceux de la dernière clôture.",
    "sales": "Les prix de clôture ne sont jamais utilisés automatiquement pour les ventes ; saisissez le prix manuellement si nécessaire."

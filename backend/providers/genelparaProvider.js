@@ -58,100 +58,107 @@ class GenelparaProvider extends MarketDataProvider {
     if (value >= 100) this.quotaWarned = false;
   }
 
+  /**
+   * One list of the API. A failed request or a payload that is not the
+   * expected JSON (an HTML block page from a geo-filter, for instance) throws.
+   */
+  async fetchList(list) {
+    const response = await axios.get(`https://api.genelpara.com/json/?list=${list}`, {
+      timeout: 5000,
+      headers: {
+        'User-Agent': 'JewelerPro/1.0 (+https://jewelerpro.local)',
+        Accept: 'application/json',
+      },
+    });
+    this.recordQuota(response.data?.remaining);
+    if (!response.data?.success || !response.data?.data || typeof response.data.data !== 'object') {
+      const malformed = new Error(`GenelPara ${list} yanıtı beklenen biçimde değil`);
+      malformed.code = 'MALFORMED_RESPONSE';
+      throw malformed;
+    }
+    return response.data.data;
+  }
+
+  /**
+   * Gold and currency lists are fetched independently; one failing list still
+   * returns the other. When both fail the error propagates, so the health
+   * tracker reports the provider as unreachable instead of "no fresh quotes"
+   * (which would read as "market closed" at the weekend).
+   */
   async fetchQuotes() {
     if (!this.configured) return [];
 
     const quotes = [];
     const nowIso = new Date().toISOString();
+    const errors = [];
 
     // 1. Fetch Gold/Metals
     try {
-      const resAltin = await axios.get('https://api.genelpara.com/json/?list=altin', {
-        timeout: 5000,
-        headers: {
-          'User-Agent': 'JewelerPro/1.0 (+https://jewelerpro.local)',
-          Accept: 'application/json',
-        },
-      });
+      const data = await this.fetchList('altin');
+      for (const [key, meta] of Object.entries(GOLD_SYMBOL_MAP)) {
+        const item = data[key];
+        if (!item) continue;
+        const buy = Number.parseFloat(String(item.alis).replace(',', '.'));
+        const sell = Number.parseFloat(String(item.satis).replace(',', '.'));
+        const changeRate = Number.parseFloat(String(item.oran || '0').replace(',', '.'));
 
-      this.recordQuota(resAltin.data?.remaining);
-      if (resAltin.data?.success && resAltin.data?.data) {
-        const data = resAltin.data.data;
-        for (const [key, meta] of Object.entries(GOLD_SYMBOL_MAP)) {
-          const item = data[key];
-          if (!item) continue;
-          const buy = Number.parseFloat(String(item.alis).replace(',', '.'));
-          const sell = Number.parseFloat(String(item.satis).replace(',', '.'));
-          const changeRate = Number.parseFloat(String(item.oran || '0').replace(',', '.'));
-
-          if (Number.isFinite(buy) && Number.isFinite(sell) && buy > 0 && sell > 0 && sell >= buy) {
-            const currency = item.kur || meta.defaultCurrency || 'TRY';
-            const precision = currency === 'TRY' ? 2 : 4;
-            quotes.push({
-              symbol: meta.symbol,
-              type: meta.type,
-              asset: meta.asset,
-              buy: Number(buy.toFixed(precision)),
-              sell: Number(sell.toFixed(precision)),
-              last: Number(((buy + sell) / 2).toFixed(precision)),
-              spread: Number(Math.abs(sell - buy).toFixed(precision)),
-              changeRate: Number.isFinite(changeRate) ? changeRate : 0,
-              currency,
-              source: this.id,
-              priceType: 'live',
-              sourceTimestamp: nowIso,
-              updatedAt: nowIso,
-            });
-          }
+        if (Number.isFinite(buy) && Number.isFinite(sell) && buy > 0 && sell > 0 && sell >= buy) {
+          const currency = item.kur || meta.defaultCurrency || 'TRY';
+          const precision = currency === 'TRY' ? 2 : 4;
+          quotes.push({
+            symbol: meta.symbol,
+            type: meta.type,
+            asset: meta.asset,
+            buy: Number(buy.toFixed(precision)),
+            sell: Number(sell.toFixed(precision)),
+            last: Number(((buy + sell) / 2).toFixed(precision)),
+            spread: Number(Math.abs(sell - buy).toFixed(precision)),
+            changeRate: Number.isFinite(changeRate) ? changeRate : 0,
+            currency,
+            source: this.id,
+            priceType: 'live',
+            sourceTimestamp: nowIso,
+            updatedAt: nowIso,
+          });
         }
       }
     } catch (err) {
-      // Gold fetch failure logged by caller or handled gracefully
+      errors.push(err);
     }
 
     // 2. Fetch Free Market Currencies (USD, EUR, GBP)
     try {
-      const resDoviz = await axios.get('https://api.genelpara.com/json/?list=doviz', {
-        timeout: 5000,
-        headers: {
-          'User-Agent': 'JewelerPro/1.0 (+https://jewelerpro.local)',
-          Accept: 'application/json',
-        },
-      });
+      const data = await this.fetchList('doviz');
+      for (const [key, meta] of Object.entries(DOVIZ_SYMBOL_MAP)) {
+        const item = data[key];
+        if (!item) continue;
+        const buy = Number.parseFloat(String(item.alis).replace(',', '.'));
+        const sell = Number.parseFloat(String(item.satis).replace(',', '.'));
+        const changeRate = Number.parseFloat(String(item.oran || '0').replace(',', '.'));
 
-      this.recordQuota(resDoviz.data?.remaining);
-      if (resDoviz.data?.success && resDoviz.data?.data) {
-        const data = resDoviz.data.data;
-        for (const [key, meta] of Object.entries(DOVIZ_SYMBOL_MAP)) {
-          const item = data[key];
-          if (!item) continue;
-          const buy = Number.parseFloat(String(item.alis).replace(',', '.'));
-          const sell = Number.parseFloat(String(item.satis).replace(',', '.'));
-          const changeRate = Number.parseFloat(String(item.oran || '0').replace(',', '.'));
-
-          if (Number.isFinite(buy) && Number.isFinite(sell) && buy > 0 && sell > 0 && sell >= buy) {
-            quotes.push({
-              symbol: meta.symbol,
-              type: meta.type,
-              asset: meta.asset,
-              buy: Number(buy.toFixed(4)),
-              sell: Number(sell.toFixed(4)),
-              last: Number(((buy + sell) / 2).toFixed(4)),
-              spread: Number(Math.abs(sell - buy).toFixed(4)),
-              changeRate: Number.isFinite(changeRate) ? changeRate : 0,
-              currency: 'TRY',
-              source: this.id,
-              priceType: 'live',
-              sourceTimestamp: nowIso,
-              updatedAt: nowIso,
-            });
-          }
+        if (Number.isFinite(buy) && Number.isFinite(sell) && buy > 0 && sell > 0 && sell >= buy) {
+          quotes.push({
+            symbol: meta.symbol,
+            type: meta.type,
+            asset: meta.asset,
+            buy: Number(buy.toFixed(4)),
+            sell: Number(sell.toFixed(4)),
+            last: Number(((buy + sell) / 2).toFixed(4)),
+            spread: Number(Math.abs(sell - buy).toFixed(4)),
+            changeRate: Number.isFinite(changeRate) ? changeRate : 0,
+            currency: 'TRY',
+            source: this.id,
+            priceType: 'live',
+            sourceTimestamp: nowIso,
+            updatedAt: nowIso,
+          });
         }
       }
     } catch (err) {
-      // Doviz fetch failure handled gracefully
+      errors.push(err);
     }
 
+    if (errors.length === 2) throw errors[0];
     return quotes;
   }
 }

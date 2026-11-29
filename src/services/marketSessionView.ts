@@ -65,6 +65,7 @@ export function marketNotice(session: MarketSession | null): string {
 export function quoteBadge(quote: MarketQuote): { cls: string; label: string } {
   if (quote.freshness === 'closing' || quote.marketClosed) return { cls: 'jp-badge-neutral', label: t('market.closing') };
   if (quote.lastClose) return { cls: 'jp-badge-warning', label: t('market.lastKnown') };
+  if (quote.freshness === 'official') return { cls: 'jp-badge-info', label: t('market.official') };
   if (quote.isStale) return { cls: 'jp-badge-warning', label: t('market.cached') };
   if (quote.priceType === 'live') return { cls: 'jp-badge-success', label: t('market.live') };
   return { cls: 'jp-badge-info', label: t('market.reference') };

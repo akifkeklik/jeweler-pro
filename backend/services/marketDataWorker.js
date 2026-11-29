@@ -108,6 +108,7 @@ class MarketDataWorker {
           sourceTimestamp: quote.sourceTimestamp ? new Date(quote.sourceTimestamp) : now,
           fetchedAt: now,
           changeRate: quote.changeRate || 0,
+          metadata: { asset: quote.asset || null },
           createdAt: now,
         });
 

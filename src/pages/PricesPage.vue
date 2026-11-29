@@ -12,9 +12,9 @@
         </div>
       </div>
       <div class="header-actions">
-        <span v-if="timestamp" class="refresh-meta d-none d-sm-inline">
-          <span :class="isStale ? 'stale-dot mr-1' : 'live-dot mr-1'"></span>
-          <span>{{ isStale ? $t('market.staleData') : $t('market.liveMarket') }} • {{ $t('common.lastUpdated', { time: formatTime(timestamp) }) }}</span>
+        <span v-if="timestamp" class="refresh-meta d-none d-sm-inline" data-testid="market-status">
+          <span class="status-dot mr-1" :class="`status-dot--${marketStatus.tone}`"></span>
+          <span>{{ marketStatus.label }} • {{ marketStatus.detail }}</span>
         </span>
         <v-btn
           size="small"
@@ -34,11 +34,27 @@
       density="compact"
       type="error"
       variant="tonal"
-      class="mb-2 py-1 text-caption"
+      class="page-alert mb-2 py-1 text-caption"
       closable
       @click:close="error = ''"
     >
       {{ error }}
+    </v-alert>
+
+    <!-- Market closed notice (weekend / public holiday); dismissible per closure -->
+    <v-alert
+      v-if="marketNotice"
+      density="compact"
+      type="info"
+      variant="tonal"
+      icon="mdi-store-clock-outline"
+      class="page-alert text-caption"
+      closable
+      :close-label="$t('common.dismiss')"
+      data-testid="market-notice"
+      @click:close="dismissNotice"
+    >
+      {{ marketNotice }} {{ $t('market.notice.sales') }}
     </v-alert>
 
     <!-- Top Benchmarks Ribbon -->
@@ -67,8 +83,8 @@
             <span class="panel-title">{{ $t('market.quotesTitle') }}</span>
           </div>
           <div class="d-flex align-center gap-2">
-            <span class="jp-badge" :class="marketQuotes.length ? 'jp-badge-success' : 'jp-badge-warning'">
-              {{ marketQuotes.length ? $t('market.instruments', { count: $n(marketQuotes.length) }) : $t('market.noData') }}
+            <span class="jp-badge" :class="liveCount ? 'jp-badge-success' : (displayQuotes.length ? 'jp-badge-neutral' : 'jp-badge-warning')">
+              {{ displayQuotes.length ? $t('market.instruments', { count: $n(displayQuotes.length) }) : $t('market.noData') }}
             </span>
           </div>
         </div>
@@ -86,7 +102,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="quote in marketQuotes" :key="quote.symbol">
+              <tr v-for="quote in displayQuotes" :key="quote.symbol">
                 <td class="font-weight-bold text-white" :title="quote.symbol">
                   {{ $instrument(quote.symbol, quote.type) }}
                 </td>
@@ -105,16 +121,17 @@
                 <td class="text-center">
                   <span
                     class="jp-badge"
-                    :class="quote.isStale ? 'jp-badge-warning' : (quote.priceType === 'live' ? 'jp-badge-success' : 'jp-badge-info')"
+                    :class="quoteBadge(quote).cls"
+                    :title="quote.sourceTimestamp ? formatDateTime(quote.sourceTimestamp) : undefined"
                   >
-                    {{ quote.isStale ? $t('market.cached') : (quote.priceType === 'live' ? $t('market.live') : $t('market.reference')) }}
+                    {{ quoteBadge(quote).label }}
                   </span>
                 </td>
               </tr>
-              <tr v-if="!loading && !marketQuotes.length">
+              <tr v-if="!loading && !displayQuotes.length">
                 <td colspan="6" class="empty-state-cell">
-                  <v-icon size="28" class="mb-1 jp-empty-icon">mdi-chart-line-stacked</v-icon>
-                  <div>{{ $t('market.noQuotes') }}</div>
+                  <v-icon size="28" class="mb-1 jp-empty-icon">{{ marketOpen ? 'mdi-chart-line-stacked' : 'mdi-store-clock-outline' }}</v-icon>
+                  <div>{{ marketOpen ? $t('market.noQuotes') : $t('market.noQuotesClosed') }}</div>
                   <v-btn size="x-small" variant="text" class="mt-1" @click="fetchPrices">{{ $t('common.retry') }}</v-btn>
                 </td>
               </tr>
@@ -132,7 +149,9 @@
               <v-icon size="16" color="info" class="mr-1">mdi-currency-usd</v-icon>
               <span class="panel-title">{{ $t('market.tcmbTitle') }}</span>
             </div>
-            <span class="text-caption text-disabled tabular">{{ $t('market.rates', { count: $n(currencyPrices.length) }) }}</span>
+            <span class="text-caption text-disabled tabular">
+              {{ $t('market.rates', { count: $n(currencyPrices.length) }) }}<template v-if="ratesAsOf"> · {{ $t('market.ratesAsOf', { date: ratesAsOf }) }}</template>
+            </span>
           </div>
 
           <div class="table-scroll-wrap-half" tabindex="0" role="region" :aria-label="$t('market.tcmbTitle')">
@@ -196,53 +215,9 @@
           </div>
         </div>
 
-        <!-- Registered Enterprise Shop Prices -->
-        <div class="shop-prices-panel jp-card">
-          <div class="terminal-panel-header">
-            <div class="panel-title-wrap">
-              <v-icon size="16" color="success" class="mr-1">mdi-storefront-outline</v-icon>
-              <span class="panel-title">{{ $t('market.shopTitle') }}</span>
-            </div>
-            <span class="text-caption text-disabled tabular">{{ $t('market.shopCount', { count: $n(databasePrices.length) }) }}</span>
-          </div>
+        <RecordedPricesPanel :prices="databasePrices" />
 
-          <div class="table-scroll-wrap-half" tabindex="0" role="region" :aria-label="$t('market.shopTitle')">
-            <table class="jp-enterprise-table">
-              <thead>
-                <tr>
-                  <th>{{ $t('market.colGoldType') }}</th>
-                  <th class="text-right">{{ $t('market.colShopBuy') }}</th>
-                  <th class="text-right">{{ $t('market.colShopSell') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="p in databasePrices" :key="p._id || p.type || p.tur">
-                  <td class="font-weight-medium text-white">{{ p.type || p.tur }}</td>
-                  <td class="text-right tabular">{{ money(p.buy) }}</td>
-                  <td class="text-right tabular font-weight-bold text-success">{{ money(p.sell) }}</td>
-                </tr>
-                <tr v-if="!databasePrices.length">
-                  <td colspan="3" class="text-center text-disabled py-3 text-caption">
-                    {{ $t('market.noShopPrices') }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Provider Status & System Integrity Strip -->
-        <div class="provider-status-strip jp-card">
-          <div class="provider-info-item" v-for="p in providers" :key="p.id">
-            <span class="status-indicator-dot" :class="p.status === 'ok' ? 'ok' : (p.status === 'stale' ? 'warn' : 'err')"></span>
-            <span class="provider-name">{{ p.name }}:</span>
-            <span class="provider-meta tabular" :title="p.status !== 'ok' && $i18n.language === 'tr' ? p.error : undefined">{{ p.status === 'ok' ? $t('market.providerQuotes', { count: $n(p.quoteCount) }) : providerStatus(p.status) }}</span>
-          </div>
-          <div class="integrity-badge">
-            <v-icon size="12" color="success" class="mr-1">mdi-shield-check</v-icon>
-            {{ $t('market.verified') }}
-          </div>
-        </div>
+        <ProviderStatusStrip :providers="providers" :verified="liveCount > 0" />
       </div>
     </div>
   </div>
@@ -251,17 +226,36 @@
 <script>
 import marketPriceService from '@/services/marketPriceService';
 import { createAutoRefresh } from '@/services/autoRefresh';
-import { instrumentLabel, money, t, time, tOptional } from '@/i18n';
+import { date, dateTime, instrumentLabel, money, t, time } from '@/i18n';
+import {
+  countLive, formatOpening, isMarketOpen, marketNotice, marketStatus, noticeKey, quoteBadge, withClosingQuotes,
+} from '@/services/marketSessionView';
+import ProviderStatusStrip from '@/components/market/ProviderStatusStrip.vue';
+import RecordedPricesPanel from '@/components/market/RecordedPricesPanel.vue';
+
+const NOTICE_KEY = 'jp.market.noticeDismissed';
+
+function readDismissedNotice() {
+  try {
+    return sessionStorage.getItem(NOTICE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 export default {
   name: 'PricesPage',
+  components: { ProviderStatusStrip, RecordedPricesPanel },
   data() {
     return {
       currencyPrices: [],
       databasePrices: [],
       marketQuotes: [],
+      closingQuotes: [],
       indicativeQuotes: [],
       providers: [],
+      session: null,
+      noticeDismissedFor: readDismissedNotice(),
       timestamp: null,
       isStale: false,
       loading: false,
@@ -270,17 +264,43 @@ export default {
     };
   },
   computed: {
+    displayQuotes() {
+      return withClosingQuotes(this.marketQuotes, this.closingQuotes);
+    },
+    liveCount() {
+      return countLive(this.marketQuotes);
+    },
+    marketOpen() {
+      return isMarketOpen(this.session);
+    },
+    marketStatus() {
+      return marketStatus({
+        session: this.session,
+        liveCount: this.liveCount,
+        hasAnyData: Boolean(this.displayQuotes.length || this.currencyPrices.length),
+        isStale: this.isStale,
+        updatedText: t('common.lastUpdated', { time: this.formatTime(this.timestamp) }),
+      });
+    },
+    /** Closed-market notice; hidden once dismissed for this closure. */
+    marketNotice() {
+      return this.noticeDismissedFor && this.noticeDismissedFor === noticeKey(this.session) ? '' : marketNotice(this.session);
+    },
+    ratesAsOf() {
+      const asOf = this.currencyPrices.find((c) => c.asOf)?.asOf;
+      return asOf ? date(asOf) : '';
+    },
     topBenchmarks() {
-      const getQuote = (sym) => this.marketQuotes.find((q) => q.symbol && q.symbol.toUpperCase().includes(sym));
+      const getQuote = (sym) => this.displayQuotes.find((q) => q.symbol && q.symbol.toUpperCase().includes(sym));
       const getCurr = (cur) => this.currencyPrices.find((c) => c.tur && c.tur.toUpperCase().includes(cur));
 
       const hasGold =
-        this.marketQuotes.find((q) => q.symbol === 'HAS_ALTIN' || q.symbol === 'GRAM_ALTIN' || q.symbol === 'GA') ||
-        this.marketQuotes.find((q) => q.symbol && q.symbol.startsWith('HAS'));
+        this.displayQuotes.find((q) => q.symbol === 'HAS_ALTIN' || q.symbol === 'GRAM_ALTIN' || q.symbol === 'GA') ||
+        this.displayQuotes.find((q) => q.symbol && q.symbol.startsWith('HAS'));
       const usd = getCurr('USD') || getQuote('USD/TRY') || getQuote('USD');
       const eur = getCurr('EUR') || getQuote('EUR/TRY') || getQuote('EUR');
       const ceyrek =
-        this.marketQuotes.find((q) => q.symbol === 'CEYREK_ALTIN') ||
+        this.displayQuotes.find((q) => q.symbol === 'CEYREK_ALTIN') ||
         getQuote('CEYREK');
 
       return [
@@ -346,9 +366,12 @@ export default {
         tur: item.currency,
         alis: item.buyPrice,
         satis: item.sellPrice,
+        asOf: item.asOf || null,
       }));
       this.databasePrices = state.databasePrices || [];
       this.marketQuotes = state.preferredQuotes || [];
+      this.closingQuotes = state.closingQuotes || [];
+      this.session = state.session || null;
       this.indicativeQuotes = state.indicativeQuotes || [];
       this.providers = state.providers || [];
       this.timestamp = state.timestamp;
@@ -387,8 +410,18 @@ export default {
         .replace(/\s*\(İşçilik ve basım primi hariç\)/, ` (${t('market.formulaExclLabour')})`)
         .replace(/\bHas Spot\b/g, t('market.formulaSpot'));
     },
-    providerStatus(status) {
-      return tOptional(`market.providerStatus.${status}`, status || '—');
+    quoteBadge,
+    formatOpening,
+    dismissNotice() {
+      this.noticeDismissedFor = noticeKey(this.session);
+      try {
+        sessionStorage.setItem(NOTICE_KEY, this.noticeDismissedFor);
+      } catch {
+        // Storage unavailable (private mode): dismissal lasts for this page view.
+      }
+    },
+    formatDateTime(value) {
+      return value ? dateTime(value) : '—';
     },
     formatSpread(buy, sell, currency) {
       const diff = Math.abs((Number(sell) || 0) - (Number(buy) || 0));
@@ -430,21 +463,31 @@ export default {
   align-items: center;
 }
 
-.live-dot {
+.status-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: var(--jp-success);
   display: inline-block;
+  flex-shrink: 0;
+}
+
+.status-dot--live {
+  background-color: var(--jp-success);
   box-shadow: 0 0 6px var(--jp-success-border);
 }
 
-.stale-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.status-dot--stale,
+.status-dot--closed {
   background-color: var(--jp-warning);
-  display: inline-block;
+}
+
+.status-dot--down {
+  background-color: var(--jp-danger);
+}
+
+/* Alerts keep their natural height inside the flex page shell. */
+.page-alert {
+  flex: 0 0 auto;
 }
 
 /* Benchmarks Ribbon */
@@ -550,57 +593,5 @@ export default {
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 11px;
-}
-
-.provider-status-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  font-size: 10px;
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.provider-info-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.status-indicator-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.status-indicator-dot.ok {
-  background-color: var(--jp-success);
-}
-
-.status-indicator-dot.warn {
-  background-color: var(--jp-warning);
-}
-
-.status-indicator-dot.err {
-  background-color: var(--jp-danger);
-}
-
-.provider-name {
-  color: var(--jp-text-muted);
-  font-weight: 600;
-}
-
-.provider-meta {
-  color: var(--jp-text);
-}
-
-.integrity-badge {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  font-size: 10px;
-  color: var(--jp-success);
-  font-weight: 600;
 }
 </style>

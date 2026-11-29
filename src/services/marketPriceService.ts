@@ -18,6 +18,12 @@ export interface MarketQuote {
   status: 'live' | 'stale' | 'unavailable';
   isStale: boolean;
   priceType: 'live' | 'indicative' | 'cached' | 'manual';
+  /** live: usable for pricing; closing: market closed (last close); delayed: outage; indicative: theoretical. */
+  freshness?: 'live' | 'closing' | 'delayed' | 'indicative';
+  /** Frozen because its market is closed (weekend / holiday). */
+  marketClosed?: boolean;
+  /** Last recorded close of an instrument with no current quote. */
+  lastClose?: boolean;
   isCalculated?: boolean;
   changeRate?: number;
   formula?: string;
@@ -27,6 +33,26 @@ export interface CurrencyItem {
   currency: string;
   buyPrice: string;
   sellPrice: string;
+  /** Publication / quote time of the rate. */
+  asOf?: string | null;
+  isStale?: boolean;
+}
+
+interface MarketGroupSession {
+  open: boolean;
+  closedSince: string | null;
+  reopensAt: string | null;
+}
+
+/** Market calendar state from the API (business time zone). */
+export interface MarketSession {
+  /** open: everything trades; partial: FX/ounce or physical gold closed; closed: nothing trades. */
+  state: 'open' | 'partial' | 'closed';
+  reason: 'weekend' | 'holiday' | null;
+  closedSince: string | null;
+  reopensAt: string | null;
+  global: MarketGroupSession;
+  physical: MarketGroupSession;
 }
 
 export interface DatabasePriceItem {
@@ -34,6 +60,8 @@ export interface DatabasePriceItem {
   symbol?: string;
   type?: string;
   tur?: string;
+  currency?: string;
+  createdAt?: string;
   buy: number;
   sell: number;
 }
@@ -41,7 +69,7 @@ export interface DatabasePriceItem {
 export interface ProviderStatus {
   id: string;
   name: string;
-  status: 'ok' | 'stale' | 'unavailable';
+  status: 'ok' | 'stale' | 'closed' | 'unavailable' | 'unconfigured';
   quoteCount: number;
   updatedAt?: string | null;
   error?: string | null;
@@ -50,10 +78,13 @@ export interface ProviderStatus {
 export interface MarketPriceState {
   preferredQuotes: MarketQuote[];
   indicativeQuotes: MarketQuote[];
+  /** Last recorded close of symbols with no current quote. Display only, never priced from. */
+  closingQuotes: MarketQuote[];
   allQuotes: MarketQuote[];
   currencies: CurrencyItem[];
   databasePrices: DatabasePriceItem[];
   providers: ProviderStatus[];
+  session: MarketSession | null;
   timestamp: string | null;
   isStale: boolean;
   loading: boolean;
@@ -63,11 +94,13 @@ export interface MarketPriceState {
 /** Shape of GET /api/prices (fields are optional: the API degrades gracefully). */
 interface PricesResponse {
   timestamp?: string;
+  marketSession?: MarketSession | null;
   currencies?: CurrencyItem[];
   prices?: DatabasePriceItem[];
   marketData?: {
     preferredQuotes?: MarketQuote[];
     indicativeQuotes?: MarketQuote[];
+    closingQuotes?: MarketQuote[];
     quotes?: MarketQuote[];
     providers?: ProviderStatus[];
     isStale?: boolean;
@@ -78,10 +111,12 @@ class MarketPriceService {
   private state: MarketPriceState = {
     preferredQuotes: [],
     indicativeQuotes: [],
+    closingQuotes: [],
     allQuotes: [],
     currencies: [],
     databasePrices: [],
     providers: [],
+    session: null,
     timestamp: null,
     isStale: false,
     loading: false,
@@ -159,10 +194,12 @@ class MarketPriceService {
         this.state = {
           preferredQuotes,
           indicativeQuotes,
+          closingQuotes: marketData.closingQuotes || [],
           allQuotes,
           currencies,
           databasePrices,
           providers,
+          session: response?.marketSession || null,
           timestamp: response?.timestamp || new Date().toISOString(),
           isStale: Boolean(marketData.isStale || preferredQuotes.some((q) => q.isStale)),
           loading: false,

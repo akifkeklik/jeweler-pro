@@ -196,7 +196,7 @@ test('Provider error preserves previous cached prices with isStale=true', async 
 
   try {
     clearMarketDataCache();
-    const dataFirst = await getMarketData();
+    const dataFirst = await getMarketData({ now: new Date('2026-11-25T09:00:00.000Z') }); // a Wednesday: the market is open
     const gaFirst = dataFirst.preferredQuotes.find((q) => q.symbol === 'HAS_ALTIN');
     if (gaFirst) {
       assert.equal(gaFirst.buy, 6500);

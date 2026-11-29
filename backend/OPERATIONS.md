@@ -193,6 +193,8 @@ All optional; secrets stay in environment variables, never in the code.
 | `MARKET_DATA_BREAKER_THRESHOLD` | 3 | consecutive failures before a provider's circuit opens |
 | `MARKET_DATA_BREAKER_COOLDOWN_MS` | 60000 | first cooldown (doubles, max 10 min) |
 | `MARKET_DATA_RETRY_BASE_MS` | 250 | backoff base for the single retry |
+| `MARKET_HOLIDAYS` | unset | public holidays, `YYYY-MM-DD` comma-separated: TCMB publishes no rates and the physical gold market is closed on them. Update it every year (religious holidays move) |
+| `MARKET_LAST_CLOSE_LOOKBACK_DAYS` | 10 | how far back the price screens look for a last close when a market is closed or a feed is down |
 
 ## 7. Quality gates
 
@@ -222,7 +224,7 @@ and refuses an unsafe configuration.
 | Proxy / cookies | `TRUST_PROXY` (hop count or subnet, never `true`), `AUTH_COOKIE_SECURE`, `AUTH_COOKIE_SAMESITE`, `AUTH_COOKIE_DOMAIN` |
 | First admin / recovery | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (first start only), `ADMIN_RECOVERY`, `ADMIN_RECOVERY_TOKEN`, `ADMIN_RECOVERY_OVERRIDE_ACTIVE_ADMINS` (break-glass, `SECURITY.md` §3) |
 | E-mail (password reset) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS` |
-| Market data | `MARKET_DATA_INTERVAL_MS`, `MARKET_DATA_CACHE_TTL_MS`, `PRICING_MAX_QUOTE_AGE_MS`, `TCMB_TIMEOUT_MS`, `GENELPARA_ENABLED`, `GENELPARA_MIN_INTERVAL_MS`, `BIST_API_URL`, `BIST_API_KEY`, breaker/retry (§6) |
+| Market data | `MARKET_DATA_INTERVAL_MS`, `MARKET_DATA_CACHE_TTL_MS`, `MARKET_HOLIDAYS`, `MARKET_LAST_CLOSE_LOOKBACK_DAYS`, `PRICING_MAX_QUOTE_AGE_MS`, `TCMB_TIMEOUT_MS`, `GENELPARA_ENABLED`, `GENELPARA_MIN_INTERVAL_MS`, `BIST_API_URL`, `BIST_API_KEY`, breaker/retry (§6) |
 | Operations | `REPORT_TIME_ZONE` (default Europe/Istanbul; defines "today" for Z-reports), `MIGRATION_AUTO_APPLY`, `RATE_LIMIT_SHARED_STORE`, `RATE_LIMIT_MAX_ENTRIES`, `AUDIT_TELEMETRY_RETENTION_DAYS`, `LOG_FORMAT`, `REQUEST_LOG` |
 | Frontend build | `VUE_APP_API_URL`, `VUE_APP_API_TIMEOUT` |
 

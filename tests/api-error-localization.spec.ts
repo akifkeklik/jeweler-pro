@@ -164,10 +164,18 @@ describe('backend enum labels', () => {
 describe('market provider health labels', () => {
   it('translates every status the market-data service reports', () => {
     const source = fs.readFileSync(path.join(BACKEND, 'services', 'marketDataService.js'), 'utf8');
-    const statusLine = source.split('\n').find((line) => /^\s*status:\s*error\s*\?/.test(line));
-    expect(statusLine, 'provider status expression').toBeTruthy();
-    const statuses = [...statusLine!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect(new Set(statuses)).toEqual(new Set(['ok', 'stale', 'unavailable']));
+    const list = source.match(/const PROVIDER_STATUSES = \[([^\]]*)\];/)?.[1];
+    expect(list, 'PROVIDER_STATUSES in marketDataService.js').toBeTruthy();
+    const statuses = [...list!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(new Set(statuses)).toEqual(new Set(['ok', 'stale', 'closed', 'unavailable', 'unconfigured']));
+    // Every status returned by providerStatus() is in the declared list.
+    const body = source.match(/function providerStatus\([\s\S]*?\n}\n/)?.[0] ?? '';
+    const returned = body
+      .split('\n')
+      .filter((line) => line.includes('return '))
+      .flatMap((line) => [...line.slice(line.indexOf('return ')).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
+    expect(returned.length).toBeGreaterThan(4);
+    for (const status of returned) expect(statuses, `providerStatus() returns '${status}'`).toContain(status);
     for (const status of statuses) {
       for (const language of LANGUAGES) {
         expect(lookup(language, `market.providerStatus.${status}`), `${status} [${language}]`).toBeTruthy();

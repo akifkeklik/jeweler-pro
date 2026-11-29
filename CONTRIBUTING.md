@@ -15,15 +15,15 @@ This app handles money, gold and customers' personal data. The rules below exist
 - The subject says **what changed**, in the imperative, under 72 characters. The body says **why** and lists any behaviour change.
 - No marketing words ("world-class", "enterprise-grade", "ultimate"). Describe the change.
 
-## 3. Code written with AI assistance
+## 3. Review rules
 
-AI tools are welcome. The author is still responsible for every line.
+The author is responsible for every line.
 
-- **Read and understand all of it** before you open the PR. If you cannot explain a line in review, delete it or rewrite it.
-- **Don't let the same tool write both the code and its tests unchecked.** Work out the expected figures yourself (see the hand-computed comments in `backend/test/financialCore.test.js` and `backend/test/vat.test.js`).
+- **Understand all of it** before you open the PR. If you cannot explain a line in review, delete it or rewrite it.
+- **Work out expected figures yourself** instead of copying them from the code under test (see the hand-computed comments in `backend/test/financialCore.test.js` and `backend/test/vat.test.js`).
 - **No hand-written security primitives** (JWT, crypto, CSRF, rate limiting, input validation). Use a maintained library.
 - **No fake features.** A button or dialog must either work or not exist. A camera dialog that animates but never decodes a barcode is a bug, not a feature.
-- Watch for typical AI artefacts: invisible control characters (lint: `no-control-regex`), duplicate object keys, unused code, invented APIs, and claims in comments that the code does not back up.
+- Watch for invisible control characters (lint: `no-control-regex`), duplicate object keys, unused code, calls to APIs that don't exist, and comments that claim more than the code does.
 
 ## 4. Before you push
 
